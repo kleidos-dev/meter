@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 José M. Requena Plens
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Mutant IDF61-plainthird: a third plain mutex is given a slot past the two.
+# Applied by scripts/run_mutants.sh to a copy of the tree; the host tests must fail.
+
+diff --git a/firmware/src/startup_memory.cpp b/firmware/src/startup_memory.cpp
+--- a/firmware/src/startup_memory.cpp
++++ b/firmware/src/startup_memory.cpp
+@@ -140,7 +140,7 @@
+     if ( type == static_cast<std::uint32_t>( queueQUEUE_TYPE_RECURSIVE_MUTEX ) ) {
+         return ( index < kRecursiveMutexes ) ? &own.flashLock : nullptr;
+     }
+-    if ( type == static_cast<std::uint32_t>( queueQUEUE_TYPE_MUTEX ) && index < kPlainMutexes ) {
++    if ( type == static_cast<std::uint32_t>( queueQUEUE_TYPE_MUTEX ) && index <= kPlainMutexes ) {
+         return &own.plainMutexes[index];
+     }
+     return nullptr;

@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 José M. Requena Plens
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Mutant IDF61-plainkept: a mutex the kernel refused still spends its slot.
+# Applied by scripts/run_mutants.sh to a copy of the tree; the host tests must fail.
+
+diff --git a/firmware/src/startup_memory.cpp b/firmware/src/startup_memory.cpp
+--- a/firmware/src/startup_memory.cpp
++++ b/firmware/src/startup_memory.cpp
+@@ -244,8 +244,6 @@
+         return nullptr;
+     }
+     QueueHandle_t mutex = xQueueCreateMutexStatic( queueType, buffer );
+-    if ( mutex != nullptr ) {
+-        ++made;
+-    }
++    ++made;
+     return mutex;
+ }

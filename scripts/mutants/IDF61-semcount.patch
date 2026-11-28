@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 José M. Requena Plens
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Mutant IDF61-semcount: the binary semaphores' count never rises, so a third is made over a slot already in use.
+# Applied by scripts/run_mutants.sh to a copy of the tree; the host tests must fail.
+
+diff --git a/firmware/src/startup_memory.cpp b/firmware/src/startup_memory.cpp
+--- a/firmware/src/startup_memory.cpp
++++ b/firmware/src/startup_memory.cpp
+@@ -263,7 +263,7 @@
+     }
+     QueueHandle_t semaphore = xSemaphoreCreateBinaryStatic( buffer );
+     if ( semaphore != nullptr ) {
+-        ++own.semaphoresMade;
++        (void)own.semaphoresMade;
+     }
+     return semaphore;
+ }

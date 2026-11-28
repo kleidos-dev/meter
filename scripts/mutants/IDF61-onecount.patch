@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 José M. Requena Plens
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Mutant IDF61-onecount: recursive and plain mutexes share one count, so the flash lock takes a plain slot's index.
+# Applied by scripts/run_mutants.sh to a copy of the tree; the host tests must fail.
+
+diff --git a/firmware/src/startup_memory.cpp b/firmware/src/startup_memory.cpp
+--- a/firmware/src/startup_memory.cpp
++++ b/firmware/src/startup_memory.cpp
+@@ -238,7 +238,8 @@
+     State&         own       = state();
+     const bool     recursive = static_cast<std::uint32_t>( queueType )
+                                == static_cast<std::uint32_t>( queueQUEUE_TYPE_RECURSIVE_MUTEX );
+-    std::uint32_t& made      = recursive ? own.recursiveMade : own.plainMade;
++    std::uint32_t& made      = own.plainMade;
++    (void)recursive;
+     StaticQueue_t* buffer    = mutexMemory( queueType, made );
+     if ( buffer == nullptr ) {
+         return nullptr;

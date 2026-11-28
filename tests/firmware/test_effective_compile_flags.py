@@ -82,6 +82,7 @@ STARTUP_WRAPS = (
     "-Wl,--wrap=psa_crypto_init",
     "-Wl,--wrap=xTaskCreatePinnedToCore",
     "-Wl,--wrap=xQueueCreateMutex",
+    "-Wl,--wrap=xQueueGenericCreate",
     "-Wl,--wrap=esp_intr_alloc",
 )
 

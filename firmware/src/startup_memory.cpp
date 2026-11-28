@@ -5,18 +5,20 @@
  * @ingroup startup_memory
  * @brief What ESP-IDF's startup is served statically, and its wrapped calls.
  *
- * Nothing is allocated (FW-18, the review of 2026-11-24): the idle tasks', the
- * IPC tasks' and the main task's slots and the flash lock's queue are one
- * static object in internal RAM, reserved at link time, handed out by the
- * wrapped vApplicationGetIdleTaskMemory(), xTaskCreatePinnedToCore() and
- * xQueueCreateMutex(); the wrapped esp_intr_alloc() routes the startup's
- * interrupts without a handle, and PSA's wrapped initialization only
- * answers.
+ * Nothing is allocated (FW-18, the review of 2026-11-24, ESP-IDF 6.1): the
+ * idle tasks', the IPC tasks' and the main task's slots, the flash locks'
+ * queues and the mmap lock's semaphores are one static object in internal
+ * RAM, reserved at link time, handed out by the wrapped
+ * vApplicationGetIdleTaskMemory(), xTaskCreatePinnedToCore(),
+ * xQueueCreateMutex() and xQueueGenericCreate(); the wrapped esp_intr_alloc()
+ * routes the startup's interrupts without a handle, and PSA's wrapped
+ * initialization only answers.
  */
 #include "startup_memory.h"
 
 #include "interrupt.h"
 
+#include <freertos/semphr.h>
 #include <soc/interrupts.h>
 
 #include <array>
@@ -68,16 +70,20 @@ constexpr std::uint32_t kRoutableFlags = static_cast<std::uint32_t>( ESP_INTR_FL
 ///        asks for each on its startup, one call at a time
 ///        (startup_memory.h).
 struct State {
-    std::array<Slot, kIdleTasks> slots{};                     ///< One per core, in index order.
-    std::uint32_t                handedOut = 0;               ///< Slots nextIdleTaskMemory() gave.
-    std::array<IpcSlot, 2>       ipc{};                       ///< `ipc0`'s and `ipc1`'s.
-    MainSlot                     main{};                      ///< The main task's.
-    std::uint32_t                tasksMade = 0;               ///< One bit per startup task created.
-    StaticQueue_t                flashLock{};                 ///< The flash operations' mutex.
-    bool                         flashLockMade    = false;    ///< flashLock is in use.
-    std::uint32_t                interruptsRouted = 0;        ///< One bit per startup interrupt.
-    char*                        environment      = nullptr;  ///< The C library's `environ` array.
-    bool                         environServed    = false;    ///< environment is handed out.
+    std::array<Slot, kIdleTasks> slots{};            ///< One per core, in index order.
+    std::uint32_t                handedOut = 0;      ///< Slots nextIdleTaskMemory() gave.
+    std::array<IpcSlot, 2>       ipc{};              ///< `ipc0`'s and `ipc1`'s.
+    MainSlot                     main{};             ///< The main task's.
+    std::uint32_t                tasksMade = 0;      ///< One bit per startup task created.
+    StaticQueue_t                flashLock{};        ///< The flash operations' mutex.
+    std::uint32_t                recursiveMade = 0;  ///< Recursive mutexes made (flashLock).
+    std::array<StaticQueue_t, kPlainMutexes> plainMutexes{};        ///< The SPI1 and mmap mutexes.
+    std::uint32_t                            plainMade = 0;         ///< Plain mutexes made.
+    std::array<StaticSemaphore_t, kBinarySemaphores> semaphores{};  ///< The mmap lock's two.
+    std::uint32_t semaphoresMade   = 0;                             ///< Binary semaphores made.
+    std::uint32_t interruptsRouted = 0;        ///< One bit per startup interrupt.
+    char*         environment      = nullptr;  ///< The C library's `environ` array.
+    bool          environServed    = false;    ///< environment is handed out.
 };
 
 /// @brief The one State, reached through a function so that no variable has
@@ -128,12 +134,27 @@ StartupTaskMemory startupTaskMemory( std::string_view name, std::uint32_t stackB
     return {};
 }
 
-StaticQueue_t* flashLockMemory( std::uint8_t queueType ) noexcept {
-    if ( static_cast<std::uint32_t>( queueType )
-         != static_cast<std::uint32_t>( queueQUEUE_TYPE_RECURSIVE_MUTEX ) ) {
+StaticQueue_t* mutexMemory( std::uint8_t queueType, std::uint32_t index ) noexcept {
+    const auto type = static_cast<std::uint32_t>( queueType );
+    State&     own  = state();
+    if ( type == static_cast<std::uint32_t>( queueQUEUE_TYPE_RECURSIVE_MUTEX ) ) {
+        return ( index < kRecursiveMutexes ) ? &own.flashLock : nullptr;
+    }
+    if ( type == static_cast<std::uint32_t>( queueQUEUE_TYPE_MUTEX ) && index < kPlainMutexes ) {
+        return &own.plainMutexes[index];
+    }
+    return nullptr;
+}
+
+StaticSemaphore_t* binarySemaphoreMemory( std::uint32_t length, std::uint32_t itemBytes,
+                                          std::uint8_t queueType, std::uint32_t index ) noexcept {
+    const bool binary = length == 1U && itemBytes == 0U
+                        && static_cast<std::uint32_t>( queueType )
+                               == static_cast<std::uint32_t>( queueQUEUE_TYPE_BINARY_SEMAPHORE );
+    if ( !binary || index >= kBinarySemaphores ) {
         return nullptr;
     }
-    return &state().flashLock;
+    return &state().semaphores[index];
 }
 
 bool environmentRequest( std::size_t size ) noexcept {
@@ -214,14 +235,37 @@ extern "C" BaseType_t __wrap_xTaskCreatePinnedToCore( TaskFunction_t entry, cons
 // NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming): the linker's --wrap name (D7)
 extern "C" QueueHandle_t __wrap_xQueueCreateMutex( std::uint8_t queueType ) noexcept {
     using namespace kleidos::meter::startup_memory;
-    State&         own    = state();
-    StaticQueue_t* buffer = flashLockMemory( queueType );
-    if ( buffer == nullptr || own.flashLockMade ) {
+    State&         own       = state();
+    const bool     recursive = static_cast<std::uint32_t>( queueType )
+                               == static_cast<std::uint32_t>( queueQUEUE_TYPE_RECURSIVE_MUTEX );
+    std::uint32_t& made      = recursive ? own.recursiveMade : own.plainMade;
+    StaticQueue_t* buffer    = mutexMemory( queueType, made );
+    if ( buffer == nullptr ) {
         return nullptr;
     }
     QueueHandle_t mutex = xQueueCreateMutexStatic( queueType, buffer );
-    own.flashLockMade   = mutex != nullptr;
+    if ( mutex != nullptr ) {
+        ++made;
+    }
     return mutex;
+}
+
+// NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming): the linker's --wrap name (D7)
+extern "C" QueueHandle_t __wrap_xQueueGenericCreate( UBaseType_t length, UBaseType_t itemBytes,
+                                                     std::uint8_t queueType ) noexcept {
+    using namespace kleidos::meter::startup_memory;
+    State&             own    = state();
+    StaticSemaphore_t* buffer = binarySemaphoreMemory( static_cast<std::uint32_t>( length ),
+                                                       static_cast<std::uint32_t>( itemBytes ),
+                                                       queueType, own.semaphoresMade );
+    if ( buffer == nullptr ) {
+        return nullptr;
+    }
+    QueueHandle_t semaphore = xSemaphoreCreateBinaryStatic( buffer );
+    if ( semaphore != nullptr ) {
+        ++own.semaphoresMade;
+    }
+    return semaphore;
 }
 
 // NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming): the linker's --wrap name (D7)

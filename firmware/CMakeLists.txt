@@ -114,6 +114,13 @@ idf_build_set_property(LINK_OPTIONS "-Wl,--wrap=esp_intr_alloc" APPEND)
 # refuses every other request; calloc() and heap_caps_malloc() call the heap
 # directly and are not wrapped.
 idf_build_set_property(LINK_OPTIONS "-Wl,--wrap=malloc" APPEND)
+# And the mmap lock's two binary semaphores, from ESP-IDF 6.1: its
+# esp_flash_app_init_os_functions() hook now sets up the SPI1 flash API's
+# locks before app_main(), two plain mutexes through _lock_init() (the
+# xQueueCreateMutex() wrap above serves them) and flash_mmap_lock_init()'s
+# two xSemaphoreCreateBinary(), a macro for xQueueGenericCreate(), which
+# src/startup_memory.cpp makes over static storage, refusing any other queue.
+idf_build_set_property(LINK_OPTIONS "-Wl,--wrap=xQueueGenericCreate" APPEND)
 
 project(kleidos-meter)
 

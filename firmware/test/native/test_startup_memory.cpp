@@ -7,7 +7,9 @@
  *        nothing, and PSA's wrapped initialization answers success (FW-18);
  *        the startup tasks, the flash lock and the system interrupts are
  *        served from static memory or routed, once each, and anything else
- *        is refused (the review of 2026-11-24).
+ *        is refused (the review of 2026-11-24); and ESP-IDF 6.1's two plain
+ *        mutexes and two binary semaphores of the SPI1 flash API's locks
+ *        likewise, each slot once.
  */
 #include "scope.h"
 #include "startup_memory.h"
@@ -16,6 +18,7 @@
 #include <esp_intr_alloc.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
+#include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <soc/interrupts.h>
 
@@ -101,9 +104,32 @@ TEST( "startup_memory", "each startup task has its slot, of the size ESP-IDF ask
     CHECK( other.index == startup_memory::kStartupTasks );
 }
 
-TEST( "startup_memory", "the flash lock is a recursive mutex's, and nothing else's" ) {
-    CHECK( startup_memory::flashLockMemory( queueQUEUE_TYPE_RECURSIVE_MUTEX ) != nullptr );
-    CHECK( startup_memory::flashLockMemory( queueQUEUE_TYPE_MUTEX ) == nullptr );
+TEST( "startup_memory", "one recursive mutex and two plain ones, each its own slot (MC/DC)" ) {
+    using startup_memory::mutexMemory;
+    CHECK( startup_memory::kRecursiveMutexes == 1U );
+    CHECK( startup_memory::kPlainMutexes == 2U );
+    StaticQueue_t* const flashLock = mutexMemory( queueQUEUE_TYPE_RECURSIVE_MUTEX, 0U );
+    StaticQueue_t* const spi1      = mutexMemory( queueQUEUE_TYPE_MUTEX, 0U );
+    StaticQueue_t* const mmap      = mutexMemory( queueQUEUE_TYPE_MUTEX, 1U );
+    CHECK( flashLock != nullptr && spi1 != nullptr && mmap != nullptr );
+    CHECK( flashLock != spi1 && flashLock != mmap && spi1 != mmap );
+    CHECK( mutexMemory( queueQUEUE_TYPE_RECURSIVE_MUTEX, 0U ) == flashLock );  // the same slot
+    CHECK( mutexMemory( queueQUEUE_TYPE_RECURSIVE_MUTEX, 1U ) == nullptr );    // past its one
+    CHECK( mutexMemory( queueQUEUE_TYPE_MUTEX, 2U ) == nullptr );              // past its two
+    CHECK( mutexMemory( queueQUEUE_TYPE_BINARY_SEMAPHORE, 0U ) == nullptr );   // not a mutex
+}
+
+TEST( "startup_memory", "two binary semaphores, and no other queue (MC/DC)" ) {
+    using startup_memory::binarySemaphoreMemory;
+    constexpr std::uint8_t kBinary = queueQUEUE_TYPE_BINARY_SEMAPHORE;
+    CHECK( startup_memory::kBinarySemaphores == 2U );
+    StaticSemaphore_t* const freeze  = binarySemaphoreMemory( 1U, 0U, kBinary, 0U );
+    StaticSemaphore_t* const acquire = binarySemaphoreMemory( 1U, 0U, kBinary, 1U );
+    CHECK( freeze != nullptr && acquire != nullptr && freeze != acquire );
+    CHECK( binarySemaphoreMemory( 1U, 0U, kBinary, 2U ) == nullptr );  // a third
+    CHECK( binarySemaphoreMemory( 2U, 0U, kBinary, 0U ) == nullptr );  // two items
+    CHECK( binarySemaphoreMemory( 1U, 4U, kBinary, 0U ) == nullptr );  // an item of 4 bytes
+    CHECK( binarySemaphoreMemory( 1U, 0U, queueQUEUE_TYPE_MUTEX, 0U ) == nullptr );  // a mutex
 }
 
 TEST( "startup_memory", "the four startup interrupts are routed, nothing else (MC/DC)" ) {
@@ -185,10 +211,32 @@ TEST( "startup_memory", "the wraps serve each startup request once and refuse th
            == pdPASS );
     CHECK( main != nullptr && main != ipc0 );
 
-    // The flash lock, once; a plain mutex never.
-    CHECK( __wrap_xQueueCreateMutex( queueQUEUE_TYPE_MUTEX ) == nullptr );
+    // The flash lock, once; two plain mutexes, once each; any other kind never.
+    CHECK( __wrap_xQueueCreateMutex( queueQUEUE_TYPE_BINARY_SEMAPHORE ) == nullptr );
+    QueueHandle_t const spi1 = __wrap_xQueueCreateMutex( queueQUEUE_TYPE_MUTEX );
+    CHECK( spi1 != nullptr );
     CHECK( __wrap_xQueueCreateMutex( queueQUEUE_TYPE_RECURSIVE_MUTEX ) != nullptr );
     CHECK( __wrap_xQueueCreateMutex( queueQUEUE_TYPE_RECURSIVE_MUTEX ) == nullptr );
+    // The kernel's own refusal is passed on, and the slot stays free.
+    scope->faults.failSemaphore = true;
+    CHECK( __wrap_xQueueCreateMutex( queueQUEUE_TYPE_MUTEX ) == nullptr );
+    scope->faults.failSemaphore = false;
+    QueueHandle_t const mmap    = __wrap_xQueueCreateMutex( queueQUEUE_TYPE_MUTEX );
+    CHECK( mmap != nullptr && mmap != spi1 );
+    CHECK( __wrap_xQueueCreateMutex( queueQUEUE_TYPE_MUTEX ) == nullptr );  // a third
+
+    // The mmap lock's two binary semaphores, once each; any other queue never.
+    constexpr std::uint8_t kBinary = queueQUEUE_TYPE_BINARY_SEMAPHORE;
+    CHECK( __wrap_xQueueGenericCreate( 4U, 4U, 0U ) == nullptr );  // a queue of data
+    QueueHandle_t const freeze = __wrap_xQueueGenericCreate( 1U, 0U, kBinary );
+    CHECK( freeze != nullptr );
+    CHECK( xSemaphoreTake( freeze, 0U ) == pdFALSE );  // a binary semaphore starts empty
+    scope->faults.failSemaphore = true;
+    CHECK( __wrap_xQueueGenericCreate( 1U, 0U, kBinary ) == nullptr );
+    scope->faults.failSemaphore = false;
+    QueueHandle_t const acquire = __wrap_xQueueGenericCreate( 1U, 0U, kBinary );
+    CHECK( acquire != nullptr && acquire != freeze );
+    CHECK( __wrap_xQueueGenericCreate( 1U, 0U, kBinary ) == nullptr );  // a third
 
     // Core 0's cross-core interrupt, routed on this core, once.
     const auto crossCore = static_cast<std::int32_t>( ETS_FROM_CPU_INTR0_SOURCE );

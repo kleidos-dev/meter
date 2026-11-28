@@ -59,6 +59,11 @@
 # pre_main_allocs=1 pre_main_frees=0, and the census build of the same
 # commit one event, the C library's environ; its wrap of malloc() (HM2-04)
 # took that last one off, and the startup allocates nothing.
+# The move to ESP-IDF 6.1.1 (2026-11-28) keeps it at nothing: that release's
+# startup sets up the SPI1 flash API's locks, two plain mutexes and the mmap
+# lock's two binary semaphores, which the image links wrapped onto static
+# slots too (docs/misra.md, "What the move to ESP-IDF 6.1.1 added"); with the
+# mutexes alone served, its image read pre_main_allocs=2.
 
 [boot]
 # ESP-IDF's startup and its own tasks, before app_main()'s first line: one

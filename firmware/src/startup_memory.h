@@ -4,7 +4,7 @@
  * @file startup_memory.h
  * @ingroup startup_memory
  * @brief Static storage in place of ESP-IDF's allocations before
- *        `app_main()`: the idle, IPC and main tasks, the flash lock, the
+ *        `app_main()`: the idle, IPC and main tasks, the flash locks, the
  *        system interrupts' records, and PSA's initialization, which the
  *        image never uses.
  *
@@ -62,6 +62,27 @@
  *   heap directly). `-Wl,--wrap=malloc` sends it to __wrap_malloc(), which
  *   serves that one pointer from a static word, once, and refuses every other
  *   request with null.
+ *
+ * And two more from ESP-IDF 6.1, whose `esp_flash_app_init_os_functions()`
+ * (`components/spi_flash/spi_flash_os_func_app.c`, a startup hook) now sets
+ * up the SPI1 flash API's locks on every target but the ESP32 before
+ * `app_main()`:
+ *
+ * - **Two plain mutexes.** It calls `_lock_init()` on the SPI1 operations'
+ *   mutex (`s_spi1_flash_mutex`) and, through `flash_mmap_lock_init()`
+ *   (`components/spi_flash/flash_mmap.c`), on the mmap lock's `outer_mux`;
+ *   the C library's lock layer (`components/esp_libc/src/locks.c`) makes
+ *   each with `xQueueCreateMutex( queueQUEUE_TYPE_MUTEX )` and aborts on a
+ *   null handle. The same wrap makes the first two plain mutexes over two
+ *   static `StaticQueue_t` and refuses a third.
+ * - **Two binary semaphores.** The mmap lock's `semphr_freeze` and
+ *   `semphr_acq`, each `xSemaphoreCreateBinary()`, a macro for
+ *   `xQueueGenericCreate( 1, 0, queueQUEUE_TYPE_BINARY_SEMAPHORE )`, which
+ *   took one block from the heap for each (two allocations).
+ *   `-Wl,--wrap=xQueueGenericCreate` sends both to
+ *   __wrap_xQueueGenericCreate(), which makes the first two binary
+ *   semaphores over static `StaticSemaphore_t` (`xSemaphoreCreateBinaryStatic()`)
+ *   and refuses any other queue, or a third, with null.
  *
  * All of it runs on ESP-IDF's startup, each call once and on one core at a
  * time, so the counters below need no lock; every slot is in internal RAM.
@@ -146,11 +167,43 @@ struct StartupTaskMemory {
 /// @return Its slot; the empty answer for any other name or size.
 StartupTaskMemory startupTaskMemory( std::string_view name, std::uint32_t stackBytes ) noexcept;
 
-/// @brief The flash lock's control block, for a request of @p queueType.
+/// @brief The recursive mutexes ESP-IDF's startup creates with
+///        `xQueueCreateMutex()`: the flash operations' lock
+///        (`spi_flash_init_lock()`).
+constexpr std::uint32_t kRecursiveMutexes = 1U;
+
+/// @brief The plain mutexes it creates the same way, from ESP-IDF 6.1: the
+///        SPI1 operations' mutex and the mmap lock's `outer_mux`
+///        (`esp_flash_app_init_os_functions()`, through `_lock_init()`).
+constexpr std::uint32_t kPlainMutexes = 2U;
+
+/// @brief The binary semaphores it creates with `xSemaphoreCreateBinary()`,
+///        from ESP-IDF 6.1: the mmap lock's `semphr_freeze` and `semphr_acq`
+///        (`flash_mmap_lock_init()`).
+constexpr std::uint32_t kBinarySemaphores = 2U;
+
+/// @brief The control block of startup mutex @p index of kind @p queueType.
 /// @param[in] queueType The kind of mutex asked for (`queueQUEUE_TYPE_*`).
-/// @return The static `StaticQueue_t` for a recursive mutex
-///         (`queueQUEUE_TYPE_RECURSIVE_MUTEX`); null for any other kind.
-StaticQueue_t* flashLockMemory( std::uint8_t queueType ) noexcept;
+/// @param[in] index     How many of that kind were made before it.
+/// @return The flash lock's static `StaticQueue_t` for the first recursive
+///         mutex (`queueQUEUE_TYPE_RECURSIVE_MUTEX`), one of the two plain
+///         mutexes' for the first two of `queueQUEUE_TYPE_MUTEX`; null for
+///         any other kind, or an index past its kind's slots.
+StaticQueue_t* mutexMemory( std::uint8_t queueType, std::uint32_t index ) noexcept;
+
+/// @brief The control block of startup binary semaphore @p index, for a
+///        queue of @p length items of @p itemBytes each, of @p queueType.
+/// @param[in] length    The items asked for.
+/// @param[in] itemBytes Each item's size, in bytes.
+/// @param[in] queueType The queue's kind (`queueQUEUE_TYPE_*`).
+/// @param[in] index     How many binary semaphores were made before it.
+/// @return One of the two static `StaticSemaphore_t` for what
+///         `xSemaphoreCreateBinary()` asks (one item of no bytes, of
+///         `queueQUEUE_TYPE_BINARY_SEMAPHORE`) at an index below
+///         kBinarySemaphores; null
+///         for any other queue, or a later index.
+StaticSemaphore_t* binarySemaphoreMemory( std::uint32_t length, std::uint32_t itemBytes,
+                                          std::uint8_t queueType, std::uint32_t index ) noexcept;
 
 /// @brief Whether ESP-IDF's startup's request to register interrupt
 ///        @p source is one __wrap_esp_intr_alloc() routes itself.
@@ -234,18 +287,37 @@ extern "C" BaseType_t __wrap_xTaskCreatePinnedToCore( TaskFunction_t entry, cons
 
 /// @brief FreeRTOS's dynamic mutex creation, as the image links it:
 ///        `-Wl,--wrap=xQueueCreateMutex` sends `spi_flash_init_lock()`'s
-///        call here.
+///        call here, and the C library's `_lock_init()` from
+///        `esp_flash_app_init_os_functions()`.
 ///
-/// The first recursive mutex is made over the static control block
-/// (kleidos::meter::startup_memory::flashLockMemory()); any other request,
-/// or a second, is refused. The name is the linker's convention and the
-/// signature FreeRTOS's (`queue.h`), neither ours to choose (`docs/misra.md`
-/// D7).
+/// The first recursive mutex and the first two plain ones are each made over
+/// their static control block (kleidos::meter::startup_memory::mutexMemory());
+/// any other request, or one more of either kind, is refused. The name is
+/// the linker's convention and the signature FreeRTOS's (`queue.h`), neither
+/// ours to choose (`docs/misra.md` D7).
 ///
 /// @param[in] queueType The kind of mutex (`queueQUEUE_TYPE_*`).
 /// @return The mutex; null when refused.
 // NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming): the linker's --wrap name (D7)
 extern "C" QueueHandle_t __wrap_xQueueCreateMutex( std::uint8_t queueType ) noexcept;
+
+/// @brief FreeRTOS's dynamic queue creation, as the image links it:
+///        `-Wl,--wrap=xQueueGenericCreate` sends `flash_mmap_lock_init()`'s
+///        two `xSemaphoreCreateBinary()` here.
+///
+/// The first two binary semaphores are each made over their static control
+/// block (kleidos::meter::startup_memory::binarySemaphoreMemory()) with
+/// `xSemaphoreCreateBinaryStatic()`; any other queue, or a third, is refused.
+/// The name is the linker's convention and the signature FreeRTOS's
+/// (`queue.h`), neither ours to choose (`docs/misra.md` D7).
+///
+/// @param[in] length    The items the queue holds.
+/// @param[in] itemBytes Each item's size, in bytes.
+/// @param[in] queueType The queue's kind (`queueQUEUE_TYPE_*`).
+/// @return The semaphore; null when refused.
+// NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming): the linker's --wrap name (D7)
+extern "C" QueueHandle_t __wrap_xQueueGenericCreate( UBaseType_t length, UBaseType_t itemBytes,
+                                                     std::uint8_t queueType ) noexcept;
 
 /// @brief ESP-IDF's interrupt allocator, as the image links it:
 ///        `-Wl,--wrap=esp_intr_alloc` sends the startup's registrations of
