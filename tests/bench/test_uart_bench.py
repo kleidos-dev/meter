@@ -9,7 +9,8 @@ allocated fills a static ring, and the transmit is polled. On the meter:
 * ``*IDN?`` 1,000 times, each answered within its timeout;
 * a 60 s ``STATE`` stream with every record on the line and ``dropped=0``;
 * input sent while a dump holds the console overflows the FIFO and answers
-  one ``-363`` for the message it fell in, and the console then answers;
+  one ``-363`` for the message it fell in, the dump held to its CRC-32, and
+  the console then answers;
 * with ``--bench-long``, a full ``TRACE`` ring dumped with a correct CRC-32.
 
     pytest tests/bench/test_uart_bench.py --run-bench [--bench-long] \\
@@ -21,8 +22,8 @@ from __future__ import annotations
 import time
 
 import pytest
-from bench_support import BenchLine
-from kleidos_meter.client import Meter
+from bench_support import BenchLine, whole_block
+from kleidos_meter.client import Meter, MeterTimeout
 
 #: The ``*IDN?`` round trips, and the longest any one may take.
 IDN_ROUNDS = 1000
@@ -36,6 +37,10 @@ STATE_RATE = 868.0
 #: The bytes sent while a dump runs: well past the ring's 1,024 and the
 #: FIFO's 128, so the FIFO overflows.
 BURST_BYTES = 4096
+
+#: The seconds each attempt at the overrun's dump may take: its 1.4 MB
+#: block takes about 6.
+DUMP_TIMEOUT_S = 60.0
 
 #: The overrun's error, as the console words it.
 OVERRUN = '-363,"Input buffer overrun;receive overrun: input lost while the console was busy'
@@ -107,17 +112,27 @@ def test_a_60_s_state_stream_reaches_the_line_whole(meter: Meter, meter_line: Be
 def test_input_sent_during_a_dump_overflows_and_answers_one_overrun(
     meter: Meter, meter_line: BenchLine
 ) -> None:
-    meter.exchange(["ABOR"], raise_errors=False, timeout=20.0)
-    meter.exchange(["*RST", "FORM TEXT", "SENS:PROF TRAC", "INIT"], timeout=20.0)
-    time.sleep(10.0)  # about 35,700 samples
-    meter.exchange(["ABOR", "*CLS"], timeout=20.0)
-    # The dump holds the console for seconds, reading nothing from the line;
-    # the burst arrives in its first second.
-    meter_line.write(b"TRAC:DATA? SCAL\n")
-    time.sleep(0.3)
-    meter_line.write(b"x" * BURST_BYTES + b"\n")
-    response = meter.send("", timeout=120.0)  # an empty line, then the dump's response
-    assert response.block is not None and b"METER_DUMP_END" in response.block
+    from kleidos_meter.protocol import check_dump
+
+    def overrun_dump() -> bytes | None:
+        meter.exchange(["ABOR"], raise_errors=False, timeout=20.0)
+        meter.exchange(["*RST", "FORM TEXT", "SENS:PROF TRAC", "INIT"], timeout=20.0)
+        time.sleep(10.0)  # about 35,700 samples
+        meter.exchange(["ABOR", "*CLS"], timeout=20.0)
+        # The dump holds the console for seconds, reading nothing from the line;
+        # the burst arrives in its first second.
+        meter_line.write(b"TRAC:DATA? SCAL\n")
+        time.sleep(0.3)
+        meter_line.write(b"x" * BURST_BYTES + b"\n")
+        # An empty line, then the dump's response.
+        return meter.send("", timeout=DUMP_TIMEOUT_S).block
+
+    # The line damages a dump of this size now and then, on any image: held to
+    # its CRC-32 and asked for again, as every other bench dump is.
+    block, _ = whole_block(
+        overrun_dump, check_dump, MeterTimeout, lambda: meter.wait_ready(timeout=20.0), "SCAL"
+    )
+    assert block.startswith(b"METER_DUMP ")
     errors = meter.send("SYST:ERR:ALL?", timeout=20.0).units
     assert len(errors) == 1 and errors[0].startswith(OVERRUN), errors
     assert meter.idn().startswith("KLEIDOS,KLEIDOS-METER,")

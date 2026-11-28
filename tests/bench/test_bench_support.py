@@ -45,6 +45,7 @@ from bench_support import (
     step,
     step_names,
     sweep_steps,
+    whole_block,
 )
 
 
@@ -424,3 +425,20 @@ def test_a_dump_without_a_crc_or_of_part_of_the_ring_is_a_failure() -> None:
         dump_whole(DumpMeter([WHOLE]), "RAW", lambda block: None, TimeoutError)
     with pytest.raises(AssertionError, match="count=7"):
         dump_whole(DumpMeter([b"METER_DUMP count=7 fmt=raw20\n"]), "RAW", held, TimeoutError)
+
+
+def test_any_way_of_asking_for_a_dump_is_asked_again_until_its_block_is_whole() -> None:
+    answers: list[bytes | None | Exception] = [TimeoutError("no response"), None, WHOLE]
+    resyncs: list[int] = []
+
+    def ask() -> bytes | None:
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    with pytest.raises(AssertionError, match="SCAL"):
+        whole_block(ask, held, TimeoutError, lambda: resyncs.append(1), "SCAL")
+    assert resyncs == [1]
+    block, damaged = whole_block(ask, held, TimeoutError, lambda: resyncs.append(1), "SCAL")
+    assert block == WHOLE and damaged == [] and resyncs == [1]

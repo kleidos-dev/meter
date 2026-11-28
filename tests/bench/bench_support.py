@@ -557,20 +557,50 @@ def dump_whole(
     :returns: The block, and what was wrong with each attempt before it.
     :raises AssertionError: When no attempt gave a whole block.
     """
+    block, damaged = whole_block(
+        lambda: meter.send(f"TRAC:DATA? {form}", timeout=DUMP_TIMEOUT_S[form]).block,
+        check,
+        timeout_error,
+        lambda: meter.wait_ready(timeout=20.0),
+        form,
+    )
+    opening = block[: block.index(b"\n")].decode("ascii")
+    assert opening.startswith("METER_DUMP ") and f" count={RING_SAMPLES} " in f"{opening} ", opening
+    return block, damaged
+
+
+def whole_block(
+    ask: Callable[[], bytes | None],
+    check: Callable[[bytes], bool | None],
+    timeout_error: type[Exception],
+    resync: Callable[[], object],
+    label: str,
+) -> tuple[bytes, list[str]]:
+    """Asks for a dump with *ask* until its block matches its CRC-32.
+
+    What :func:`dump_whole` does for the whole ring, for any way of asking:
+    the overrun case of ``test_uart_bench.py`` asks with a burst sent into the
+    dump. A block that does not match, or that never ends, is asked for again,
+    at most :data:`DUMP_ATTEMPTS` times in all, *resync* run after each.
+
+    :param ask: Sends the request and returns the response's block.
+    :param check: ``kleidos_meter.protocol.check_dump``.
+    :param timeout_error: ``kleidos_meter.client.MeterTimeout``.
+    :param resync: Drains the line after a damaged attempt.
+    :param label: What each damaged attempt is recorded under.
+    :returns: The block, and what was wrong with each attempt before it.
+    :raises AssertionError: When no attempt gave a whole block.
+    """
     damaged: list[str] = []
     while len(damaged) < DUMP_ATTEMPTS:
         try:
-            block = meter.send(f"TRAC:DATA? {form}", timeout=DUMP_TIMEOUT_S[form]).block
-            assert block is not None, form
-            assert check(block) is True, f"{form}: the block carries no CRC-32"
+            block = ask()
+            assert block is not None, label
+            assert check(block) is True, f"{label}: the block carries no CRC-32"
         except (ValueError, timeout_error) as error:
-            damaged.append(f"{form}: {error}")
-            meter.wait_ready(timeout=20.0)
+            damaged.append(f"{label}: {error}")
+            resync()
             continue
-        opening = block[: block.index(b"\n")].decode("ascii")
-        assert opening.startswith("METER_DUMP ") and f" count={RING_SAMPLES} " in f"{opening} ", (
-            opening
-        )
         return block, damaged
     raise AssertionError("no dump matched its CRC-32: " + "; ".join(damaged))
 
