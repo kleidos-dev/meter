@@ -74,7 +74,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, overload
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 from ..client import MeterError, MeterTimeout
 from ..invariant import present
@@ -133,6 +133,29 @@ __all__ = [
 ]
 
 _LOG = logging.getLogger(__name__)
+
+#: The panel's scheme: plain HTTP, by design. The standard library's server
+#: speaks no TLS, the panel binds the loopback unless ``--allow-remote`` says
+#: otherwise, and the guards refuse a ``Host`` that is not an address
+#: (:mod:`~kleidos_meter.panel.guards`); a browser takes a loopback page as a
+#: secure context. :attr:`PanelServer.url` is built from it, never from a
+#: literal.
+_SCHEME = "http"
+
+#: Every C0 and C1 control character and DEL to its ``\xNN`` escape, as the
+#: standard library's own request log writes them.
+_CONTROL_ESCAPES = {code: f"\\x{code:02x}" for code in (*range(0x20), *range(0x7F, 0xA0))}
+
+
+def _loggable(text: str) -> str:
+    """*text*, a request's, with every control character escaped for a log line.
+
+    A request line can carry an escape sequence or any other control
+    character a terminal would act on; escaped, it can neither forge a log
+    line nor rewrite one.
+    """
+    return text.translate(_CONTROL_ESCAPES)
+
 
 #: The largest request body taken, bytes.
 MAX_BODY = 16 * 1024
@@ -1051,7 +1074,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             response = api.handle(method, self.path, headers, body)
         except Exception:  # noqa: BLE001  a route's own bug: answered, logged, the server kept
-            _LOG.exception("%s %s", method, self.path)
+            _LOG.exception("%s %s", method, _loggable(self.path))
             response = ApiResponse(500, {"error": "internal", "detail": "see serve's log"})
         finally:
             if not is_abort:
@@ -1089,7 +1112,7 @@ class _Handler(BaseHTTPRequestHandler):
             for chunk in chunks:
                 self.wfile.write(chunk)
         except OSError as error:  # the reader went away, or took nothing for too long
-            _LOG.debug("%s %s ended: %s", self.command, self.path, error)
+            _LOG.debug("%s %s ended: %s", self.command, _loggable(self.path), error)
             self.close_connection = True
         finally:
             chunks.close()
@@ -1110,8 +1133,8 @@ class _Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
 
     def log_message(self, format: str, *args: Any) -> None:
-        """Requests go to the module's logger, not to standard error."""
-        _LOG.debug("%s " + format, self.address_string(), *args)
+        """Requests go to the module's logger, not to standard error, control characters escaped."""
+        _LOG.debug("%s %s", self.address_string(), _loggable(format % args))
 
 
 class _Server(ThreadingHTTPServer):
@@ -1162,7 +1185,7 @@ class PanelServer:
         self.port: int = self._server.server_address[1]
         host = f"[{bind}]" if ":" in bind else bind
         #: The panel's address.
-        self.url = f"http://{host}:{self.port}/"
+        self.url = urlunsplit((_SCHEME, f"{host}:{self.port}", "/", "", ""))
 
     def start(self) -> None:
         """Serve requests on a thread of their own."""

@@ -25,6 +25,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 from conftest import SIM_SERIAL, FakeClock
@@ -1031,3 +1032,72 @@ def test_a_failing_connection_is_logged_never_printed(
         ("DEBUG", "('127.0.0.1', 50000) went away: pipe"),
         ("ERROR", "serving ('127.0.0.1', 50000)"),
     ]
+
+
+#: A request target carrying a terminal's escape sequence and its bell, which
+#: no log line may carry as they came.
+CONTROL_TARGET = "/api/relays?x=\x1b[2J\x07"
+
+#: The same target as a log line writes it.
+CONTROL_TARGET_LOGGED = "/api/relays?x=\\x1b[2J\\x07"
+
+
+def raw_get(port: int, target: str) -> bytes:
+    """The answer to a GET of *target* sent byte for byte, past http.client's own refusal."""
+    request = f"GET {target} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+    with socket.create_connection(("127.0.0.1", port), timeout=WAIT) as conn:
+        conn.sendall(request.encode("latin-1"))
+        chunks = []
+        while chunk := conn.recv(65536):
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def test_every_control_character_a_request_carries_is_escaped_for_the_log() -> None:
+    controls = "".join(map(chr, (*range(0x20), *range(0x7F, 0xA0))))
+    assert panel_http._loggable(controls) == "".join(f"\\x{ord(c):02x}" for c in controls)
+    printable = "/api/runs/caf\u00e9 \u00a0\u00a1~ \\x1b"
+    assert panel_http._loggable(printable) == printable
+
+
+def test_a_request_is_logged_with_its_control_characters_escaped(
+    panel: Panel, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="kleidos_meter.panel.http")
+    assert raw_get(panel.server.port, CONTROL_TARGET).startswith(b"HTTP/1.1 200 ")
+    until(lambda: any(CONTROL_TARGET_LOGGED in r.getMessage() for r in caplog.records), "the log")
+    lines = [record.getMessage() for record in caplog.records]
+    assert not [line for line in lines if "\x1b" in line or "\x07" in line]
+    assert [line for line in lines if f'"GET {CONTROL_TARGET_LOGGED} HTTP/1.1"' in line]
+
+
+def test_a_routes_failure_is_logged_with_the_targets_control_characters_escaped(
+    panel: Panel, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: Any) -> ApiResponse:
+        raise RuntimeError("a bug")
+
+    caplog.set_level(logging.DEBUG, logger="kleidos_meter.panel.http")
+    monkeypatch.setattr(panel.api, "handle", broken)
+    assert raw_get(panel.server.port, CONTROL_TARGET).startswith(b"HTTP/1.1 500 ")
+    failures = [(r.getMessage(), r.exc_info) for r in caplog.records if r.levelname == "ERROR"]
+    assert len(failures) == 1
+    message, exc_info = failures[0]
+    assert message == f"GET {CONTROL_TARGET_LOGGED}"
+    assert exc_info is not None and isinstance(exc_info[1], RuntimeError)
+
+
+def test_the_panels_address_names_the_plain_http_it_speaks(panel: Panel) -> None:
+    url = urlsplit(panel.server.url)
+    assert (url.scheme, url.hostname, url.port, url.path) == (
+        "http",
+        "127.0.0.1",
+        panel.server.port,
+        "/",
+    )
+    conn = http.client.HTTPConnection("127.0.0.1", panel.server.port, timeout=WAIT)
+    try:
+        conn.request("GET", "/api/schema")
+        assert conn.getresponse().status == 200
+    finally:
+        conn.close()
