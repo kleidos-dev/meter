@@ -16,7 +16,7 @@ repos:
   # kit's mypy groups (pyproject.toml) with the mypy of the environment the
   # hook finds, where the host package and its stubs are installed.
   - repo: https://github.com/kleidos-dev/.github
-    rev: v3.5.0
+    rev: v3.5.1
     hooks:
       - id: kleidos-kit
       - id: kleidos-commit-msg
