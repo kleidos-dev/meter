@@ -56,6 +56,12 @@ from kleidos_meter.protocol import (
 from kleidos_meter.sim import SimulatedMeter
 from test_panel_http import WAIT, Panel, serving_panel, until
 
+#: Seconds :meth:`EventReader.until` reads before it gives up. The socket's
+#: own timeout (``WAIT``) ends a stream that goes quiet; this one ends a
+#: stream that keeps talking (the status polls never stop) without ever
+#: carrying the event a test waits for, which would otherwise hang the run.
+READ_WITHIN = 60.0
+
 
 @dataclass
 class Event:
@@ -133,13 +139,21 @@ class EventReader:
                 return Event(fields["event"], json.loads(fields["data"]), fields.get("id"))
 
     def until(self, condition: Callable[[Event], bool]) -> list[Event]:
-        """Every event up to and including the first that meets *condition*."""
+        """Every event up to and including the first that meets *condition*.
+
+        :raises AssertionError: When no event meets it within :data:`READ_WITHIN` seconds.
+        """
         seen: list[Event] = []
+        deadline = time.monotonic() + READ_WITHIN
         while True:
             event = self.next()
             seen.append(event)
             if condition(event):
                 return seen
+            assert time.monotonic() < deadline, (
+                f"no event met the condition in {READ_WITHIN:g} s of reading"
+                f" ({len(seen)} events, the last a {event.kind} {event.data.get('kind')})"
+            )
 
     def close(self) -> None:
         self.sock.close()
@@ -309,6 +323,11 @@ def test_a_stalled_stream_is_told_what_it_lost_and_the_line_never_waits() -> Non
         reader = EventReader.open(panel.server.port, rcvbuf=2048)
         try:
             assert reader.next().data["kind"] == "hello"
+            # No status polls: on the fake clock an idle line polls dozens of
+            # times a second of real time, and four of them push the capture's
+            # end out of the ring before a page slower than that reads again,
+            # which then waits for it for ever. The capture needs no poll.
+            panel.executor.polling = False
             # The page stops reading here: its socket fills, then the server's.
             started = panel.post(
                 "/api/capture/start",
@@ -389,6 +408,9 @@ def test_a_page_that_comes_back_too_late_is_told_exactly_what_it_missed() -> Non
         first = EventReader.open(panel.server.port)
         try:
             first.next()
+            # No status polls, so the capture's end stays the ring's newest
+            # event until the page comes back (see the stalled stream's test).
+            panel.executor.polling = False
             panel.post("/api/capture/start", {"profile": "STATE", "seconds": 2})
             events = first.until(capture_ended)
         finally:
