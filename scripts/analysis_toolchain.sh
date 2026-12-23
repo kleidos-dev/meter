@@ -23,11 +23,11 @@
 METER_CLANG_TIDY_MAJOR=23
 
 # Exact LLVM release CI installs (the clang-tidy wheel on PyPI).
-METER_CLANG_TIDY_VERSION=23.1.4
+METER_CLANG_TIDY_VERSION=23.1.8
 
 # Exact cppcheck release the cppcheck leg requires, and the SHA-256 of its
-# source archive (https://github.com/danmar/cppcheck/archive/refs/tags/2.22.0.tar.gz).
-METER_CPPCHECK_VERSION=2.22.0
-METER_CPPCHECK_SHA256=d74945deb2d50393430e07596b766f8a779512c7f60dac2a30ea64e059ece57b
+# source archive (https://github.com/danmar/cppcheck/archive/refs/tags/2.23.0.tar.gz).
+METER_CPPCHECK_VERSION=2.23.0
+METER_CPPCHECK_SHA256=ea25fe22db2b8570f8a08b38ffd1d669ef08428a84e64a22089e5a9c5a1d17b6
 
 export METER_CLANG_TIDY_MAJOR METER_CLANG_TIDY_VERSION METER_CPPCHECK_VERSION METER_CPPCHECK_SHA256

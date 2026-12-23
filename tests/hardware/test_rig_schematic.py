@@ -3,7 +3,7 @@
 """The rig's schematic: the kit it is drawn with, its generator, its renders' metadata.
 
 The generator and the kit need nothing but Python; the netlist check needs
-kicad-cli (CI's ``schematic`` job runs it in KiCad 10.0.8's container), the
+kicad-cli (CI's ``schematic`` job runs it in KiCad 10.0.9's container), the
 PDF's metadata needs pypdf.
 """
 

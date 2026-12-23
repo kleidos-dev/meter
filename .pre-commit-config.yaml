@@ -16,13 +16,13 @@ repos:
   # kit's mypy groups (pyproject.toml) with the mypy of the environment the
   # hook finds, where the host package and its stubs are installed.
   - repo: https://github.com/kleidos-dev/.github
-    rev: v3.5.0
+    rev: v3.5.1
     hooks:
       - id: kleidos-kit
       - id: kleidos-commit-msg
       - id: kleidos-mypy
   - repo: https://github.com/crate-ci/typos
-    rev: 276087d9a4f06398b3e04825487805e2d7375888  # frozen: v1.52.2
+    rev: 530a344fe896d73d3051f14d9985d10463c95fba  # frozen: v1.53.0
     hooks:
       - id: typos
         # Report, never rewrite: a spelling "fix" inside code (a regex, an
@@ -49,11 +49,11 @@ repos:
   # Broken tables only (MD055, MD056, MD058): .markdownlint-cli2.jsonc
   # extends the kit's .github/quality/markdownlint.jsonc.
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: d4df4cec471ce155946474590d7b95920f623ccb  # frozen: v0.24.2
+    rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3  # frozen: v0.25.0
     hooks:
       - id: markdownlint-cli2
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
     hooks:
       - id: ruff-check
       - id: ruff-format
@@ -69,7 +69,7 @@ repos:
       - id: zizmor
         args: ["--no-progress", "--offline"]
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: 745eface02aef23e168a8afb6b5737818efbea95  # frozen: v0.11.0.1
+    rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda  # frozen: v0.12.0.1
     hooks:
       - id: shellcheck
         args: ["--severity=warning"]
@@ -112,7 +112,7 @@ repos:
   # The firmware's format (.clang-format), at the pin of
   # scripts/analysis_toolchain.sh's clang-format.
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v23.1.5
+    rev: v23.1.8
     hooks:
       - id: clang-format
         files: '^firmware/(src|test/native)/.*\.(cpp|h)$'

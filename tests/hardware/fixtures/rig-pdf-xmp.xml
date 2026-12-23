@@ -32,7 +32,7 @@
       <cc:license rdf:resource="https://spdx.org/licenses/CERN-OHL-S-2.0.html"/>
       <pdf:Keywords>Kleidos, hardware password manager, open source, bench meter, INA228, schematic, KiCad</pdf:Keywords>
       <pdf:Producer>kleidos-meter export_rig.py</pdf:Producer>
-      <xmp:CreatorTool>KiCad 10.0.8 Eeschema</xmp:CreatorTool>
+      <xmp:CreatorTool>KiCad 10.0.9 Eeschema</xmp:CreatorTool>
       <xmp:CreateDate>2026-11-20T00:00:00Z</xmp:CreateDate>
       <xmp:ModifyDate>2026-11-20T00:00:00Z</xmp:ModifyDate>
       <xmp:MetadataDate>2026-11-20T00:00:00Z</xmp:MetadataDate>

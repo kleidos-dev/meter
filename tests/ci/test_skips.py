@@ -35,7 +35,7 @@ RUN_TESTS = ROOT / "scripts" / "run_tests.sh"
 PYPROJECT = ROOT / "host" / "pyproject.toml"
 
 #: The Playwright release the panel job runs, exact so its cached Chromium is that release's.
-PLAYWRIGHT = "1.65.2"
+PLAYWRIGHT = "1.66.1"
 
 
 def jobs() -> dict[str, str]:

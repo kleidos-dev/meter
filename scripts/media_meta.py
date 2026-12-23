@@ -60,7 +60,7 @@ REPO_URL = "https://github.com/kleidos-dev/meter"
 RIGHTS_URL = f"{REPO_URL}/blob/main/NOTICE.md"
 #: The PDF's ``/Producer`` and the KiCad it is exported with (``.github/workflows/check.yml``).
 PDF_PRODUCER = "kleidos-meter export_rig.py"
-PDF_CREATOR = "KiCad 10.0.8 Eeschema"
+PDF_CREATOR = "KiCad 10.0.9 Eeschema"
 DST_BASE = "http://cv.iptc.org/newscodes/digitalsourcetype/"
 SPDX_LISTED = {"GPL-3.0-or-later", "CERN-OHL-S-2.0", "MIT"}
 #: The rig's title block shows the Kleidos mark, from the KiCad kit's drawing sheet.

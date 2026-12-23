@@ -104,7 +104,7 @@ jobs:
     needs: quick
     uses: kleidos-dev/.github/.github/workflows/check.yml@v3
     with:
-      install: "python -m pip install -e 'host[dev,browser]' types-pyserial==3.5.0.20261122 pyelftools==0.33"
+      install: "python -m pip install -e 'host[dev,browser]' types-pyserial==3.5.0.20261223 pyelftools==0.33"
     permissions:
       contents: read
 
@@ -225,7 +225,7 @@ jobs:
         with:
           python-version: "3.15"
       - name: Install the host client and the checkers
-        run: pip install -e 'host[dev]' pypdf==7.2.0 pyelftools==0.33
+        run: pip install -e 'host[dev]' pypdf==7.4.2 pyelftools==0.33
       - name: Install gitleaks
         env:
           GITLEAKS_VERSION: 8.30.1
@@ -281,7 +281,7 @@ jobs:
       # pyelftools reads the planted images of the reachability gate's tests
       # (tests/firmware/test_heap_reachability_gate.py), which skip without it.
       - name: Install the host client
-        run: pip install -e 'host[dev]' reuse pypdf==7.2.0 pyelftools==0.33
+        run: pip install -e 'host[dev]' reuse pypdf==7.4.2 pyelftools==0.33
       - name: Every test, and the report (scripts/run_tests.sh)
         run: scripts/run_tests.sh
       - name: Keep the test report
@@ -317,7 +317,7 @@ jobs:
           sudo apt-get install -y -qq clang
           clang++ --version
       - name: Install the host client
-        run: pip install -e 'host[dev]' reuse pypdf==7.2.0 pyelftools==0.33
+        run: pip install -e 'host[dev]' reuse pypdf==7.4.2 pyelftools==0.33
       - name: The native bridge (the firmware on standard input and output)
         run: make -C firmware/test/native -j"$(nproc)" bridge CXX=clang++
       - name: The host package's tests, branch coverage
@@ -467,7 +467,7 @@ jobs:
         run: python3 scripts/check_doc_links.py --selftest
       - name: The gate sees each planted undocumented symbol
         run: |
-          pip install pytest pytest-xdist==3.8.0
+          pip install pytest pytest-xdist==3.9.0
           python3 -m pytest -q tests/firmware/test_doxygen_gate.py
       - name: The site as it is published, built and guarded (scripts/build_reference.py)
         run: python3 scripts/build_reference.py --out build/reference
@@ -508,16 +508,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Python 3.14, not .python-version's 3.15: the platform's builder
-      # (espressif32 8.0.0, as 7.0.1 before it) installs pydantic ~=2.12.0
-      # into the ESP-IDF environment it makes from this Python, and that
-      # pydantic's core (2.41.5) has no 3.15 wheel and builds with a PyO3
-      # that stops at 3.14, so on 3.15 the build ends before CMake. Back
-      # to .python-version once the builder takes a pydantic with 3.15
-      # wheels.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
       - name: Read the analyzers' pins
         run: |
           set -euo pipefail
@@ -570,7 +563,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq clang
-          pip install pytest pytest-xdist==3.8.0
+          pip install pytest pytest-xdist==3.9.0
           METER_BUILD_REQUIRED=1 python3 -m pytest -q -rs -W error -p no:cacheprovider \
             tests/firmware/test_misra_rules.py tests/firmware/test_static_analysis_gate.py
       - name: cppcheck
@@ -606,7 +599,7 @@ jobs:
         run: make -C firmware/test/native -j"$(nproc)" test32 CXX=g++
 
   # The device image, built as the bench builds it: the pinned platform
-  # (espressif32 8.0.0) and the ESP-IDF release firmware/platformio.ini pins
+  # (espressif32 9.0.0) and the ESP-IDF release firmware/platformio.ini pins
   # (framework-espidf 4.60101.0, ESP-IDF 6.1.1, from the PlatformIO registry),
   # installed from the project so that the platform installs only the packages
   # the meter's environment needs: installed alone (`-g -p`), it would also
@@ -624,16 +617,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Python 3.14, not .python-version's 3.15: the platform's builder
-      # (espressif32 8.0.0, as 7.0.1 before it) installs pydantic ~=2.12.0
-      # into the ESP-IDF environment it makes from this Python, and that
-      # pydantic's core (2.41.5) has no 3.15 wheel and builds with a PyO3
-      # that stops at 3.14, so on 3.15 the build ends before CMake. Back
-      # to .python-version once the builder takes a pydantic with 3.15
-      # wheels.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
       - name: Install PlatformIO
         run: pip install platformio==6.2.0
       - name: Install the platform and the pinned ESP-IDF
@@ -654,7 +640,7 @@ jobs:
         run: |
           set -euo pipefail
           pio run --project-dir firmware -e meter -t compiledb
-          pip install pytest pytest-xdist==3.8.0 pyelftools==0.33
+          pip install pytest pytest-xdist==3.9.0 pyelftools==0.33
           METER_BUILD_REQUIRED=1 python3 -m pytest -q -rs -W error -p no:cacheprovider \
             tests/firmware/test_effective_compile_flags.py \
             tests/firmware/test_meter_sdkconfig_reaches_the_build.py \
@@ -742,19 +728,19 @@ jobs:
           git checkout -- firmware/version.txt
           test "$got" = 99.99.99 || { echo "::error file=firmware/version.txt::an incremental build kept version $got"; exit 1; }
 
-  # The rig's schematic in the KiCad its renders are exported with (10.0.8):
+  # The rig's schematic in the KiCad its renders are exported with (10.0.9):
   # the generator gives back the committed files, ERC is clean, the netlist is
   # the rig's, and a fresh export is byte for byte the committed PDF and SVG.
   # The image brings its own Python; pypdf is installed at the version the
   # lint job uses.
   schematic:
-    name: "🧫 Rig schematic (KiCad 10.0.8 ERC, netlist, export)"
+    name: "🧫 Rig schematic (KiCad 10.0.9 ERC, netlist, export)"
     needs: [changes, lint]
     if: needs.changes.outputs.schematic == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container:
-      image: kicad/kicad@sha256:3f4a01786dfbe803a65f345c3342b765db9add913f5e9448f8356793714ddc34 # 10.0.8
+      image: kicad/kicad@sha256:a76312572fee46b01e877c387935de542c5715d5c538ae7a6b3557663e92cc10 # 10.0.9
       options: --user root
     defaults:
       run:
@@ -768,7 +754,7 @@ jobs:
           set -euo pipefail
           apt-get update
           apt-get install -y --no-install-recommends python3-pip
-          python3 -m pip install --break-system-packages --root-user-action=ignore pypdf==7.2.0
+          python3 -m pip install --break-system-packages --root-user-action=ignore pypdf==7.4.2
       - name: The generator gives back the committed files
         run: |
           set -euo pipefail
@@ -784,7 +770,7 @@ jobs:
           set -euo pipefail
           python3 hardware/export_rig.py --out "$RUNNER_TEMP/export"
           for name in rig.pdf rig.svg rig-calibration.svg; do
-            cmp "$RUNNER_TEMP/export/$name" "hardware/$name" || { echo "::error file=hardware/$name::not what a fresh export gives; run hardware/export_rig.py in KiCad 10.0.8's container"; exit 1; }
+            cmp "$RUNNER_TEMP/export/$name" "hardware/$name" || { echo "::error file=hardware/$name::not what a fresh export gives; run hardware/export_rig.py in KiCad 10.0.9's container"; exit 1; }
           done
 
   # A draft's run judges nothing: the heavy jobs skip on it. This job fails on

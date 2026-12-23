@@ -7,13 +7,13 @@
 
 ```sh
 python3 hardware/gen_rig.py       # write rig.kicad_sch, rig-calibration.kicad_sch, rig.kicad_pro, rig.kicad_sym, sym-lib-table
-python3 hardware/export_rig.py    # ERC, the netlist check, rig.pdf, rig.svg, rig-calibration.svg (kicad-cli 10.0.8, pypdf)
+python3 hardware/export_rig.py    # ERC, the netlist check, rig.pdf, rig.svg, rig-calibration.svg (kicad-cli 10.0.9, pypdf)
 cd hardware
 kicad-cli sch export bom --output bom.csv \
   --fields 'Reference,Value,Footprint,${QUANTITY},Description' --group-by Value rig.kicad_sch
 ```
 
-The generator is deterministic: run twice, it writes the same bytes. `rig.pdf` (both sheets, a bookmark each), `rig.svg` (sheet 1) and `rig-calibration.svg` (sheet 2) are committed renders, exported in KiCad 10.0.8's container (`kicad/kicad:10.0.8`, as CI does) in the same commit as any change to `gen_rig.py`, so the drawing can be read without KiCad; CI's `schematic` job fails when the generator does not give back the committed files or a fresh export is not byte for byte the committed renders. `bom.csv` is the schematic's own parts list and [`bom.md`](bom.md) what a buyer needs; the parts sheet 2 draws again are left out of it (they are sheet 1's), so R4, the reference, is the one part it adds. The netlist stays out of git: it is the check, not a source.
+The generator is deterministic: run twice, it writes the same bytes. `rig.pdf` (both sheets, a bookmark each), `rig.svg` (sheet 1) and `rig-calibration.svg` (sheet 2) are committed renders, exported in KiCad 10.0.9's container (`kicad/kicad:10.0.9`, as CI does) in the same commit as any change to `gen_rig.py`, so the drawing can be read without KiCad; CI's `schematic` job fails when the generator does not give back the committed files or a fresh export is not byte for byte the committed renders. `bom.csv` is the schematic's own parts list and [`bom.md`](bom.md) what a buyer needs; the parts sheet 2 draws again are left out of it (they are sheet 1's), so R4, the reference, is the one part it adds. The netlist stays out of git: it is the check, not a source.
 
 ## The Kleidos KiCad style
 

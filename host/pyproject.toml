@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 José M. Requena Plens
 # SPDX-License-Identifier: GPL-3.0-or-later
 [build-system]
-requires = ["setuptools>=84.2"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -21,15 +21,15 @@ dependencies = ["pyserial>=3.5"]
 dev = [
     "pytest>=9.2",
     "pytest-cov>=7.1",
-    "pytest-xdist==3.8.0",
-    "ruff==0.17.6",
-    "pypdf==7.2.0",
-    "setuptools>=84.2",
+    "pytest-xdist==3.9.0",
+    "ruff==0.17.8",
+    "pypdf==7.4.2",
+    "setuptools>=84.2.1",
 ]
 # The panel's browser tests (tests/test_panel_browser.py): Python Playwright,
 # exact, so CI's cached Chromium is the release's, then
 # `python -m playwright install chromium`.
-browser = ["playwright==1.65.2"]
+browser = ["playwright==1.66.1"]
 
 [project.scripts]
 kleidos-meter = "kleidos_meter.cli:main"

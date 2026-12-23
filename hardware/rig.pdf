@@ -5572,7 +5572,7 @@ endobj
 /Author (Jos\351 M\056 Requena Plens)
 /Subject (\376\377\000W\000i\000r\000i\000n\000g\000 \000o\000f\000 \000t\000h\000e\000 \000K\000l\000e\000i\000d\000o\000s\000 \000b\000e\000n\000c\000h\000 \000m\000e\000t\000e\000r\000\072\000 \000a\000n\000 \000I\000N\000A\0002\0002\0008\000 \000a\000c\000r\000o\000s\000s\000 \000a\000 \0000\000\056\0001\000 \003\251\000 \000s\000h\000u\000n\000t\000 \000b\000e\000t\000w\000e\000e\000n\000 \000a\000 \000b\000o\000a\000r\000d\000\047\000s\000 \000c\000e\000l\000l\000 \000a\000n\000d\000 \000t\000h\000e\000 \000b\000o\000a\000r\000d\000\054\000 \000w\000i\000t\000h\000 \000t\000h\000e\000 \000r\000e\000l\000a\000y\000s\000 \000t\000h\000a\000t\000 \000o\000p\000e\000n\000 \000t\000h\000e\000 \000l\000e\000a\000d\000 \000a\000n\000d\000 \000b\000y\000p\000a\000s\000s\000 \000t\000h\000e\000 \000s\000h\000u\000n\000t\000\056\000 \000I\000t\000s\000 \000s\000e\000c\000o\000n\000d\000 \000s\000h\000e\000e\000t\000 \000r\000e\000w\000i\000r\000e\000s\000 \000t\000h\000e\000 \000s\000a\000m\000e\000 \000p\000a\000r\000t\000s\000 \000f\000o\000r\000 \000t\000h\000e\000 \000s\000h\000u\000n\000t\000\047\000s\000 \000c\000a\000l\000i\000b\000r\000a\000t\000i\000o\000n\000 \000a\000g\000a\000i\000n\000s\000t\000 \000a\000 \0001\0000\0000\000 \003\251\000 \000r\000e\000f\000e\000r\000e\000n\000c\000e\000\054\000 \000f\000o\000u\000r\000\055\000w\000i\000r\000e\000\056)
 /Keywords (Kleidos\054 hardware password manager\054 open source\054 bench meter\054 INA228\054 schematic\054 KiCad)
-/Creator (KiCad 10\0560\0568 Eeschema)
+/Creator (KiCad 10\0560\0569 Eeschema)
 /Producer (kleidos\055meter export\137rig\056py)
 /CreationDate (D\07220261120000000Z)
 /ModDate (D\07220261120000000Z)
@@ -5656,7 +5656,7 @@ stream
       <cc:license rdf:resource="https://spdx.org/licenses/CERN-OHL-S-2.0.html"/>
       <pdf:Keywords>Kleidos, hardware password manager, open source, bench meter, INA228, schematic, KiCad</pdf:Keywords>
       <pdf:Producer>kleidos-meter export_rig.py</pdf:Producer>
-      <xmp:CreatorTool>KiCad 10.0.8 Eeschema</xmp:CreatorTool>
+      <xmp:CreatorTool>KiCad 10.0.9 Eeschema</xmp:CreatorTool>
       <xmp:CreateDate>2026-11-20T00:00:00Z</xmp:CreateDate>
       <xmp:ModifyDate>2026-11-20T00:00:00Z</xmp:ModifyDate>
       <xmp:MetadataDate>2026-11-20T00:00:00Z</xmp:MetadataDate>

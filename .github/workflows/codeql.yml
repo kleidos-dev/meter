@@ -56,16 +56,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Python 3.14, not .python-version's 3.15: the platform's builder
-      # (espressif32 8.0.0, as 7.0.1 before it) installs pydantic ~=2.12.0
-      # into the ESP-IDF environment it makes from this Python, and that
-      # pydantic's core (2.41.5) has no 3.15 wheel and builds with a PyO3
-      # that stops at 3.14, so on 3.15 the build ends before CMake. Back
-      # to .python-version once the builder takes a pydantic with 3.15
-      # wheels.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
       - name: Install PlatformIO, the platform and the pinned ESP-IDF
         run: |
           set -euo pipefail
@@ -73,7 +66,7 @@ jobs:
           pio pkg install --project-dir firmware -e meter
           rm -rf ~/.platformio/.cache/tmp
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: c-cpp
           build-mode: manual
@@ -86,7 +79,7 @@ jobs:
       - name: Build meter
         run: pio run --project-dir firmware -e meter
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:c-cpp
           upload: always
@@ -130,12 +123,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: none
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
           upload: always

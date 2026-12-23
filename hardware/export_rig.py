@@ -27,7 +27,7 @@ Usage::
     python3 hardware/export_rig.py [--no-export] [--out DIR]
 
 ``KICAD_CLI`` names another kicad-cli. ``--out`` writes the three renders
-elsewhere instead of beside the schematic. CI runs it in KiCad 10.0.8's
+elsewhere instead of beside the schematic. CI runs it in KiCad 10.0.9's
 container and fails when the committed renders are not its bytes.
 """
 
