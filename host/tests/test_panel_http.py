@@ -1084,7 +1084,7 @@ def test_a_routes_failure_is_logged_with_the_targets_control_characters_escaped(
     assert len(failures) == 1
     message, exc_info = failures[0]
     assert message == f"GET {CONTROL_TARGET_LOGGED}"
-    assert exc_info is not None and isinstance(exc_info[1], RuntimeError)
+    assert isinstance(exc_info, tuple) and isinstance(exc_info[1], RuntimeError)
 
 
 def test_the_panels_address_names_the_plain_http_it_speaks(panel: Panel) -> None:

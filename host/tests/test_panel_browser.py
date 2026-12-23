@@ -2060,7 +2060,9 @@ def test_the_readout_is_announced_only_when_a_person_asks(watched: Watched, serv
 
 def _route_argument(served: Served, path: str, name: str) -> dict[str, Any]:
     route = next(r for r in served.get("/api/schema").body["routes"] if r["path"] == path)
-    return next(a for a in route["takes"] if a["name"] == name)
+    argument = next(a for a in route["takes"] if a["name"] == name)
+    assert isinstance(argument, dict)
+    return argument
 
 
 #: Labels on either side of the limits: lengths, a space, each excluded character,
