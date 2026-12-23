@@ -90,8 +90,13 @@ def test_the_kit_is_called_by_name_and_the_gate_needs_every_job() -> None:
     assert needs and set(needs.group(1).split(", ")) == set(jobs) - {GATE}
     may_skip = re.search(r"^          MAY_SKIP: (.+)$", jobs[GATE], re.MULTILINE)
     # The filtered families, the tests job, which a draft pull request skips,
-    # and the draft job, which runs on a draft alone (tests/ci/test_draft_runs.py).
-    assert may_skip and set(may_skip.group(1).split()) == set(FILTERED) | {"tests", "draft"}
+    # the draft job, which runs on a draft alone, and Sonar, which skips where
+    # the kit analyzes nothing (tests/ci/test_draft_runs.py).
+    assert may_skip and set(may_skip.group(1).split()) == set(FILTERED) | {
+        "tests",
+        "draft",
+        "sonar",
+    }
 
 
 def _named_and_bounded(jobs: dict[str, str]) -> None:
@@ -146,7 +151,7 @@ def test_the_advisory_workflows_keep_the_convention() -> None:
             )
 
 
-def test_codeql_analyses_the_device_build() -> None:
+def test_codeql_analyzes_the_device_build() -> None:
     text = (WORKFLOWS / "codeql.yml").read_text(encoding="utf-8")
     init, build, analyze = (
         text.index("github/codeql-action/init@"),

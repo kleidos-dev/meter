@@ -60,9 +60,10 @@
 #    cannot carry another name on a draft as the firmware's verdict does.
 # 4. "✅ Check", last: it needs every other job of this file and fails unless
 #    each succeeded; the path-filtered jobs, the tests job (skipped on a draft
-#    alone) and "🙋 Draft" (which runs on a draft alone) are the ones allowed
-#    to be skipped (MAY_SKIP). The kit's check holds this job to its model
-#    word for word.
+#    alone), Sonar (whose analysis the kit skips on a run by hand and on a
+#    pull request against another branch) and "🙋 Draft" (which runs on a
+#    draft alone) are the ones allowed to be skipped (MAY_SKIP). The kit's
+#    check holds this job to its model word for word.
 #
 # The quick job skips the hooks of this repository that need what its runner
 # has not: native-tests and host-tests (the tests job runs both, through
@@ -339,9 +340,18 @@ jobs:
   # SonarQube Cloud: sonar-project.properties holds the project. Secretless
   # (OIDC); a pull request from a fork or Dependabot, which GitHub gives no
   # OIDC token, ends green with a notice. It reads the coverage job's report.
+  # The kit's analysis job runs on a push to main and on a pull request
+  # against main alone, and skips on any other event, a run by hand among
+  # them, which leaves this whole call "skipped"; the gate lets that skip
+  # pass (MAY_SKIP). The condition is the one the kit allows a caller, its
+  # model's word for word: this workflow has no schedule, so it never skips
+  # the call itself, and it is what lets the gate name the call in MAY_SKIP
+  # (the kit refuses to let a job with no condition skip). On the events
+  # the kit analyzes, the call runs and must succeed.
   sonar:
     name: "📊 Sonar"
     needs: [lint, coverage]
+    if: github.event_name != 'schedule'
     uses: kleidos-dev/.github/.github/workflows/sonar.yml@v3
     permissions:
       contents: read
@@ -805,7 +815,7 @@ jobs:
         shell: /bin/bash --noprofile --norc -p -e -o pipefail {0}
         env:
           NEEDS: ${{ toJSON(needs) }}
-          MAY_SKIP: tests panel docs static-analysis native32 firmware schematic draft
+          MAY_SKIP: tests sonar panel docs static-analysis native32 firmware schematic draft
         run: |
           set -euo pipefail
           export PATH=/usr/bin:/bin HOME=/nonexistent

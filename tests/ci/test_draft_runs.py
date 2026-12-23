@@ -15,9 +15,10 @@ pull request ready for review runs the whole of it (``pull_request`` includes
 ``ready_for_review``), and so does every later push to a ready pull request.
 A skip never satisfies the gate on a ready pull request: the only jobs outside
 the path filter that may skip are the tests job, only on ``draft == 'true'``,
-and ``🙋 Draft``, only on ``draft != 'true'``. The host package's coverage and
-``📊 Sonar``, which the quality kit runs on every pull request, run on a draft
-too.
+``🙋 Draft``, only on ``draft != 'true'``, and ``📊 Sonar``, only on an event
+the kit does not analyze (a run by hand, a pull request against another
+branch). The host package's coverage and ``📊 Sonar``, which the quality kit
+runs on every pull request against main, run on a draft too.
 
 Host-only: the workflow read as text, and the filter's draft block run in bash.
 """
@@ -102,6 +103,7 @@ def test_the_gate_lets_only_the_tests_job_skip_beside_the_filtered_ones() -> Non
     assert may
     assert set(may.group(1).split()) == {
         "tests",
+        "sonar",
         "panel",
         "docs",
         "static-analysis",
@@ -112,6 +114,20 @@ def test_the_gate_lets_only_the_tests_job_skip_beside_the_filtered_ones() -> Non
     }
     # The skip of the tests job is a draft's alone: no other condition on it.
     assert len(re.findall(r"^    if: ", job("tests"), re.M)) == 1
+
+
+def test_sonar_may_skip_where_the_kit_analyzes_nothing() -> None:
+    """The kit's analysis runs on a push to main and a pull request against main.
+
+    On any other event (a run by hand above all) the kit skips its one job, and
+    with it the whole call, so the gate names the call in MAY_SKIP. The kit lets
+    a job skip there only when it carries a condition, and lets a caller of its
+    analysis carry one alone, its model's; this workflow has no schedule, so
+    that condition never skips the call itself.
+    """
+    block = job("sonar")
+    assert re.findall(r"^    if: (.+)$", block, re.M) == ["github.event_name != 'schedule'"]
+    assert "  schedule:" not in TEXT.split("\njobs:\n", 1)[0], "a schedule would skip the call"
 
 
 def test_a_draft_fails_the_gate_and_a_ready_head_skips_the_draft_job() -> None:
@@ -161,6 +177,12 @@ def test_the_gate_judges_a_draft_as_failed_and_a_ready_run_as_passed() -> None:
     assert verdict(ready) == 0
     ready["tests"] = "skipped"
     assert verdict(ready) == 0, "MAY_SKIP is the kit's word; the tests job's condition is the guard"
+    by_hand = dict.fromkeys(jobs, "success")
+    by_hand["draft"] = "skipped"
+    by_hand["sonar"] = "skipped"
+    assert verdict(by_hand) == 0, "a run by hand, which the kit does not analyze, made the gate red"
+    by_hand["sonar"] = "failure"
+    assert verdict(by_hand) != 0, "a failed analysis made the gate green"
 
 
 def test_codeql_skips_a_draft_and_runs_on_ready_for_review() -> None:
