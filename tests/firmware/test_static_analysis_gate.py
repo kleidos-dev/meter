@@ -83,7 +83,7 @@ def fake_binary(directory: Path, name: str, script: str) -> Path:
     return path
 
 
-def fake_clang_tidy(directory: Path, version: str = "23.1.4", analysis: str = "") -> Path:
+def fake_clang_tidy(directory: Path, version: str = "23.1.8", analysis: str = "") -> Path:
     """A clang-tidy reporting *version*, taking any configuration, printing *analysis* per unit."""
     return fake_binary(
         directory,
@@ -139,7 +139,7 @@ def test_a_rejected_configuration_is_refused(tmp_path: Path) -> None:
         tmp_path,
         "clang-tidy",
         """case "$1" in
-  --version) echo '  LLVM version 23.1.4'; exit 0 ;;
+  --version) echo '  LLVM version 23.1.8'; exit 0 ;;
   --verify-config) echo "unknown check 'hicpp-multiway-paths-covered'"; exit 1 ;;
 esac
 """,

@@ -27,6 +27,9 @@ METER_CLANG_TIDY_VERSION=23.1.8
 
 # Exact cppcheck release the cppcheck leg requires, and the SHA-256 of its
 # source archive (https://github.com/danmar/cppcheck/archive/refs/tags/2.23.0.tar.gz).
+# below-latest: tag 2.23.1 has no release and its sources still report
+# 2.23.0 (lib/version.h, CMakeLists.txt), so the exact guard would refuse
+# the binary it builds; move when a release after 2.23.0 is published.
 METER_CPPCHECK_VERSION=2.23.0
 METER_CPPCHECK_SHA256=ea25fe22db2b8570f8a08b38ffd1d669ef08428a84e64a22089e5a9c5a1d17b6
 
