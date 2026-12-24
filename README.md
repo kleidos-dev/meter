@@ -13,7 +13,7 @@
 
 # The Kleidos bench meter
 
-An ESP32-S3-N16R8 on a DSX063-1 screw-terminal carrier, reading a TI **INA228** current/voltage/power monitor over I²C across an **R100 (0.100 Ω)** shunt, to measure what the nine Kleidos boards draw. It speaks SCPI over its CH343 serial line at 6 Mbps and nothing else: no radio, ever (`docs/architecture.md` §9). A relay pair on the DUT's battery lead takes the offset null without hands.
+An ESP32-S3-N16R8 on a DSX063-1 screw-terminal carrier, reading a TI **INA228** current/voltage/power monitor over I²C across an **R100 (0.100 Ω)** shunt, to measure what the ten Kleidos boards draw. It speaks SCPI over its CH343 serial line at 6 Mbps and nothing else: no radio, ever (`docs/architecture.md` §9). A relay pair on the DUT's battery lead takes the offset null without hands.
 
 This repository holds everything the instrument is: its firmware (`firmware/`), its schematic and wiring (`hardware/`), its calibration procedure, records and registry (`calibration/`), its command set (`docs/scpi.md`) and a host client with a simulated instrument and a panel (`host/`). It left the Kleidos firmware repository on 2026-11-19, where it was the nested project `qa/meter/` (`docs/firmware-placement.md` records why it once lived there). The measurements themselves are taken by the Kleidos QA harness (`qa/tools/power_campaign.py` in the firmware repository, which speaks this command set) and filed in that repository's power store; this repository is the instrument.
 

@@ -549,7 +549,7 @@ So if case 2 turns up, pick one of these three, and the third is the right one i
 
 | For | Part | Note |
 |---|---|---|
-| **Position A — the DUT's power path** | **A pair of 2-pin JST 1.25 pigtails** that, plugged into each other, reproduce the T-Deck's cell connector | ~€3 a pack. It is the **only indispensable part** for the recommended setup. The other eight boards need the case or the battery base opened, so the T-Deck goes first |
+| **Position A — the DUT's power path** | **A pair of 2-pin JST 1.25 pigtails** that, plugged into each other, reproduce the T-Deck's cell connector | ~€3 a pack. It is the **only indispensable part** for the recommended setup. The other nine boards need the case or the battery base opened, so the T-Deck goes first |
 | **Position A — the DUT's USB cable** (recommended, §6 rec. 3) | **A USB pass-through breakout (male-female) that brings out VBUS / D+ / D− / GND, with the VBUS line physically cut** | ~€5–10. It goes **in the DUT's cable in position A**, not in B: it leaves the console alive on the awake rows, takes `hub_power.py` out of the loop, and makes the cell demonstrably the only source. The cut is the interlock; a hand-cut cable works electrically but it is ugly, it gets mistaken for a good cable, and its splice is unshielded |
 | **Position B — the DUT's power path** | The **same** part as the row above | There is no need to buy a second one: in position B it moves into the power path. If you want both at once, then it really is two |
 | **The I²C bus, if measurement 1.6 gives 10 kΩ and the wires end up long** | **Two 4.7 kΩ resistors**, one in parallel across `SDA` and the other across `SCL` | They cost 1.0 mA of sink at 3.3 V, well inside the digital output's 10 mA maximum ([DS] §6.1) |
